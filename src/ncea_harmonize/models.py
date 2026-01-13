@@ -1,11 +1,13 @@
-"""Pydantic models for harmonized data tables.
+"""Core data models for harmonized ecosystem observations.
 
-These models define the schema for the unified lakehouse tables:
-- Site: Monitoring location registry
-- Observation: Point measurements in long format
-- TaxonOccurrence: Biodiversity records
-- Taxon: Taxonomic reference
-- SpatialContext: Landscape context per site
+Design Philosophy:
+- Core schema is minimal and generalizable to any biodiversity survey
+- Dataset-specific fields go in 'properties' dict (like STAC extensions)
+- Extensions are declared via 'extensions' list for discoverability
+
+This follows the STAC pattern where:
+- Core fields are standardized and required
+- Extensions add domain-specific fields without breaking compatibility
 """
 
 from datetime import date, datetime
@@ -16,169 +18,343 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, Field
 
 
-class DelocationType(str, Enum):
-    """Methods used to protect sensitive site locations."""
-
-    NONE = "none"
-    RANDOM_OFFSET = "random_offset"
-    CENTROID = "centroid"
+# =============================================================================
+# Enums
+# =============================================================================
 
 
-class DatasetSource(str, Enum):
-    """Source datasets for harmonized data."""
+class CoordinatePrecision(str, Enum):
+    """Precision level of coordinate data."""
 
-    RSN = "rsn"  # River Surveillance Network
-    SSN = "ssn"  # Small Streams Network
-    EES = "ees"  # England Ecosystem Survey
-    NFI = "nfi"  # National Forest Inventory eDNA
-    ICP = "icp"  # ICP Expansion Plots
+    EXACT = "exact"  # No delocation, precise coordinates
+    APPROXIMATE = "approximate"  # Delocated for privacy (5km, 10km, etc.)
 
 
-class Marker(str, Enum):
-    """Molecular markers for eDNA data."""
+class ObservationType(str, Enum):
+    """Type of observation method."""
 
-    ITS = "ITS"  # Fungi
-    COI = "COI"  # Invertebrates
-    S18 = "18S"  # Eukaryotes
-    MORPHOLOGICAL = "morphological"
+    MEASUREMENT = "measurement"  # Numeric measurement (temperature, count)
+    PRESENCE = "presence"  # Presence/absence
+    CATEGORY = "category"  # Categorical classification
+    SCORE = "score"  # Ordinal score (e.g., VESS 1-5)
+
+
+class TaxonDetectionMethod(str, Enum):
+    """How a taxon was detected."""
+
+    EDNA_ITS = "eDNA:ITS"  # Fungal marker
+    EDNA_COI = "eDNA:COI"  # Invertebrate marker
+    EDNA_18S = "eDNA:18S"  # Eukaryote marker
+    MORPHOLOGICAL = "morphological"  # Visual identification
+    ACOUSTIC = "acoustic"  # Sound-based detection
+
+
+# =============================================================================
+# Core Models (Generalizable)
+# =============================================================================
 
 
 class Site(BaseModel):
-    """A monitoring site in the unified registry.
+    """A location where observations are made.
 
-    Sites are the primary join key across all datasets. Each unique
-    observation location gets a site_id, with the original identifier
-    preserved for traceability.
+    Core fields are minimal - just enough to locate and identify the site.
+    All survey-specific metadata goes in 'properties'.
+
+    Extensions:
+    - 'ncea:ees' - England Ecosystem Survey fields
+    - 'ncea:nfi' - National Forest Inventory fields
+    - 'ncea:rsn' - River Surveillance Network fields
     """
 
-    site_id: UUID = Field(default_factory=uuid4)
-    dataset_source: DatasetSource
-    original_id: str = Field(description="Original identifier from source dataset")
+    # Identity
+    id: UUID = Field(default_factory=uuid4, description="Unique site identifier")
+    source_id: str = Field(description="Original identifier from source dataset")
+    source_dataset: str = Field(description="Dataset this site came from")
 
-    # Geometry (stored separately in GeoParquet, referenced here)
-    easting: float = Field(description="British National Grid easting")
-    northing: float = Field(description="British National Grid northing")
-    latitude: float | None = Field(None, description="WGS84 latitude")
-    longitude: float | None = Field(None, description="WGS84 longitude")
+    # Location (required)
+    longitude: float = Field(description="WGS84 longitude")
+    latitude: float = Field(description="WGS84 latitude")
 
-    # Delocation metadata
-    delocation_method: DelocationType = DelocationType.NONE
-    delocation_resolution_m: int = Field(
-        0, description="Spatial uncertainty in meters (0, 5000, or 10000)"
+    # Location metadata
+    coordinate_precision: CoordinatePrecision = CoordinatePrecision.EXACT
+    precision_meters: int | None = Field(
+        None, description="Uncertainty radius in meters (e.g., 5000 for 5km delocation)"
     )
+
+    # Native coordinates (optional, for datasets using local CRS)
+    native_x: float | None = Field(None, description="X coordinate in native CRS")
+    native_y: float | None = Field(None, description="Y coordinate in native CRS")
+    native_crs: str | None = Field(None, description="Native CRS (e.g., EPSG:27700)")
 
     # Temporal extent
     first_observed: date | None = None
     last_observed: date | None = None
 
-    # Optional metadata
-    site_name: str | None = None
-    metadata: dict[str, Any] = Field(default_factory=dict)
+    # Extension system
+    extensions: list[str] = Field(
+        default_factory=list,
+        description="List of extension identifiers used in properties",
+    )
+    properties: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Extension-specific properties",
+    )
 
 
 class Observation(BaseModel):
-    """A single measurement at a site.
+    """A single observation at a site.
 
-    All point observations are normalized to this long format,
-    with harmonized variable names from the controlled vocabulary.
+    Core fields capture: what, where, when, how much.
+    Method-specific details (e.g., VESS layer depths, search duration)
+    go in 'properties'.
+
+    Extensions:
+    - 'ncea:vess' - Visual Evaluation of Soil Structure details
+    - 'ncea:earthworm' - Earthworm survey methodology
+    - 'ncea:water_quality' - Water chemistry methods
     """
 
-    observation_id: UUID = Field(default_factory=uuid4)
-    site_id: UUID
-    sample_id: str | None = Field(None, description="Groups related measurements")
+    # Identity
+    id: UUID = Field(default_factory=uuid4)
+    site_id: UUID = Field(description="Reference to Site")
+    sample_id: str | None = Field(
+        None, description="Groups observations from same sample event"
+    )
 
+    # When
     observed_at: datetime
-    variable: str = Field(description="Harmonized variable name")
 
-    # Value (one of these will be populated)
+    # What (the core observation)
+    variable: str = Field(description="Standardized variable name")
+    observation_type: ObservationType
+
+    # Value (one of these based on observation_type)
     value_numeric: float | None = None
     value_text: str | None = None
 
-    unit: str
-    method: str | None = None
+    # Units and method
+    unit: str | None = None
+    method: str | None = Field(None, description="Brief method description")
 
     # Provenance
-    source_dataset: DatasetSource
-    source_column: str = Field(description="Original column name")
+    source_dataset: str
+    source_field: str = Field(description="Original field/column name")
+
+    # Extension system
+    extensions: list[str] = Field(default_factory=list)
+    properties: dict[str, Any] = Field(default_factory=dict)
 
 
 class Taxon(BaseModel):
-    """A taxon in the reference table.
+    """A taxonomic entity.
 
-    Taxonomic information from eDNA and morphological surveys,
-    with optional links to GBIF for authoritative matching.
+    Minimal core - just the identity and classification.
+    Source-specific fields (sequence, OTU ID, etc.) go in properties.
     """
 
-    taxon_key: str = Field(description="Internal unique key")
+    # Identity
+    id: str = Field(description="Unique taxon key within this dataset")
     scientific_name: str
 
-    # Taxonomic hierarchy
+    # Classification (all optional - fill what's available)
     kingdom: str | None = None
     phylum: str | None = None
-    taxon_class: str | None = Field(None, alias="class")
+    class_: str | None = Field(None, alias="class")
     order: str | None = None
     family: str | None = None
     genus: str | None = None
     species: str | None = None
 
+    # Lowest identified rank
+    rank: str | None = Field(None, description="Lowest rank with identification")
+
     # External references
-    gbif_taxon_key: int | None = None
+    gbif_key: int | None = None
+    ncbi_taxon_id: int | None = None
+
+    # Conservation
     iucn_status: str | None = None
     is_invasive: bool = False
 
+    # Extension system
+    extensions: list[str] = Field(default_factory=list)
+    properties: dict[str, Any] = Field(default_factory=dict)
+
 
 class TaxonOccurrence(BaseModel):
-    """A biodiversity record at a site.
+    """A detection of a taxon at a site.
 
-    Records from eDNA sequencing or morphological identification,
-    with abundance (read counts for eDNA, counts for morphological).
+    Core captures: what taxon, where, when, detection method, abundance.
+    Method-specific details go in properties.
     """
 
-    occurrence_id: UUID = Field(default_factory=uuid4)
+    # Identity
+    id: UUID = Field(default_factory=uuid4)
     site_id: UUID
+    taxon_id: str = Field(description="Reference to Taxon")
     sample_id: str
 
+    # When
     observed_at: datetime
-    taxon_key: str
-    scientific_name: str = Field(description="Denormalized for convenience")
 
-    marker: Marker
-    abundance: int = Field(description="Read count (eDNA) or individual count")
+    # Detection
+    detection_method: TaxonDetectionMethod
+    abundance: int = Field(description="Count or read count")
+    abundance_unit: str = Field(
+        default="count", description="'count', 'reads', 'relative_abundance'"
+    )
 
     # Provenance
-    source_dataset: DatasetSource
+    source_dataset: str
+
+    # Extension system
+    extensions: list[str] = Field(default_factory=list)
+    properties: dict[str, Any] = Field(default_factory=dict)
 
 
-class SpatialContext(BaseModel):
-    """Landscape context extracted for a site.
+# =============================================================================
+# Extension Definitions
+# =============================================================================
+# These document the extension schemas. They're not enforced at runtime
+# but serve as contracts for what properties are expected.
 
-    Pre-computed values from spatial layers, enabling joins
-    between point observations and landscape characteristics.
+
+class EESExtension:
+    """Extension for England Ecosystem Survey properties.
+
+    Site properties (ncea:ees):
+        - grid_square_10km: OS grid reference (e.g., 'NT91')
+        - plot_number: Survey plot number
+        - sampling_point: Point within plot (11, 28, 46, 59)
+
+    Observation properties (ncea:vess):
+        - layer_depths: list of layer depths [cm]
+        - layer_scores: list of VESS scores per layer
+        - total_depth: total assessment depth
+        - tillage_pan: presence of compaction layer
+
+    Observation properties (ncea:earthworm):
+        - search_duration_min: duration of timed search
+        - vertical_channels: presence indicator
+        - casts: presence indicator
+        - middens: count
     """
 
-    site_id: UUID
+    SITE_PREFIX = "ncea:ees"
+    VESS_PREFIX = "ncea:vess"
+    EARTHWORM_PREFIX = "ncea:earthworm"
 
-    # Living England habitat map
-    living_england_habitat: str | None = None
-    living_england_confidence: float | None = None
 
-    # Crop Map of England
-    crome_2024_crop: str | None = None
-    crome_2024_lucode: str | None = None
+class NFIExtension:
+    """Extension for National Forest Inventory eDNA properties.
 
-    # Agricultural Land Classification
-    alc_grade: int | None = Field(None, ge=1, le=5)
+    Site properties (ncea:nfi):
+        - delocation_uuid: UUID for delocated position
+        - nfi_region: e.g., 'North West England'
+        - area_ha: plot area
 
-    # Peat Map
-    peat_depth_m: float | None = None
-    peat_probability: float | None = None
+    Taxon properties (ncea:edna):
+        - sequence_id: NMSeqID
+        - sequence: DNA sequence
+        - n_samples: number of samples with detection
 
-    # Trees Outside Woodland
-    tow_canopy_cover_pct: float | None = None
-    tow_nearest_tree_m: float | None = None
+    TaxonOccurrence properties (ncea:edna):
+        - quadrat: Q1-Q4
+        - surveyor_station: field station name
+    """
 
-    # Extraction metadata
-    extracted_at: datetime | None = None
-    buffer_radius_m: int = Field(
-        100, description="Buffer used for area-based extractions"
-    )
+    SITE_PREFIX = "ncea:nfi"
+    EDNA_PREFIX = "ncea:edna"
+
+
+# =============================================================================
+# Parquet Schema Helpers
+# =============================================================================
+
+
+def site_to_record(site: Site) -> dict[str, Any]:
+    """Convert Site to flat dict for Parquet storage."""
+    record = {
+        "id": str(site.id),
+        "source_id": site.source_id,
+        "source_dataset": site.source_dataset,
+        "longitude": site.longitude,
+        "latitude": site.latitude,
+        "coordinate_precision": site.coordinate_precision.value,
+        "precision_meters": site.precision_meters,
+        "native_x": site.native_x,
+        "native_y": site.native_y,
+        "native_crs": site.native_crs,
+        "first_observed": site.first_observed.isoformat() if site.first_observed else None,
+        "last_observed": site.last_observed.isoformat() if site.last_observed else None,
+        "extensions": site.extensions,
+    }
+    # Flatten properties with prefix
+    for key, value in site.properties.items():
+        record[f"prop_{key}"] = value
+    return record
+
+
+def observation_to_record(obs: Observation) -> dict[str, Any]:
+    """Convert Observation to flat dict for Parquet storage."""
+    record = {
+        "id": str(obs.id),
+        "site_id": str(obs.site_id),
+        "sample_id": obs.sample_id,
+        "observed_at": obs.observed_at.isoformat(),
+        "variable": obs.variable,
+        "observation_type": obs.observation_type.value,
+        "value_numeric": obs.value_numeric,
+        "value_text": obs.value_text,
+        "unit": obs.unit,
+        "method": obs.method,
+        "source_dataset": obs.source_dataset,
+        "source_field": obs.source_field,
+        "extensions": obs.extensions,
+    }
+    for key, value in obs.properties.items():
+        record[f"prop_{key}"] = value
+    return record
+
+
+def taxon_to_record(taxon: Taxon) -> dict[str, Any]:
+    """Convert Taxon to flat dict for Parquet storage."""
+    record = {
+        "id": taxon.id,
+        "scientific_name": taxon.scientific_name,
+        "kingdom": taxon.kingdom,
+        "phylum": taxon.phylum,
+        "class": taxon.class_,
+        "order": taxon.order,
+        "family": taxon.family,
+        "genus": taxon.genus,
+        "species": taxon.species,
+        "rank": taxon.rank,
+        "gbif_key": taxon.gbif_key,
+        "ncbi_taxon_id": taxon.ncbi_taxon_id,
+        "iucn_status": taxon.iucn_status,
+        "is_invasive": taxon.is_invasive,
+        "extensions": taxon.extensions,
+    }
+    for key, value in taxon.properties.items():
+        record[f"prop_{key}"] = value
+    return record
+
+
+def occurrence_to_record(occ: TaxonOccurrence) -> dict[str, Any]:
+    """Convert TaxonOccurrence to flat dict for Parquet storage."""
+    record = {
+        "id": str(occ.id),
+        "site_id": str(occ.site_id),
+        "taxon_id": occ.taxon_id,
+        "sample_id": occ.sample_id,
+        "observed_at": occ.observed_at.isoformat(),
+        "detection_method": occ.detection_method.value,
+        "abundance": occ.abundance,
+        "abundance_unit": occ.abundance_unit,
+        "source_dataset": occ.source_dataset,
+        "extensions": occ.extensions,
+    }
+    for key, value in occ.properties.items():
+        record[f"prop_{key}"] = value
+    return record
