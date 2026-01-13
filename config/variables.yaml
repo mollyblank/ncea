@@ -1,0 +1,94 @@
+# NCEA Variable Vocabulary
+# Maps source columns to harmonized variable names
+#
+# This file serves as documentation. The Python implementation
+# is in src/ncea_harmonize/variables.py
+
+# Soil biological indicators
+earthworm_count:
+  description: "Earthworm count from timed search"
+  unit: count
+  method: "5-minute hand search within 20x20cm pit"
+  sources:
+    - dataset: ees
+      original_column: earthworm_num_5min
+
+earthworm_vertical_channels:
+  description: "Presence of vertical earthworm channels in soil profile"
+  unit: presence
+  sources:
+    - dataset: ees
+      original_column: vertical_channels
+
+earthworm_casts:
+  description: "Presence of earthworm casts on soil surface"
+  unit: presence
+  sources:
+    - dataset: ees
+      original_column: casts
+
+earthworm_middens:
+  description: "Presence of earthworm middens"
+  unit: presence
+  sources:
+    - dataset: ees
+      original_column: middens
+
+# Soil structure (VESS)
+soil_structure_vess:
+  description: "Visual Evaluation of Soil Structure overall score"
+  unit: score
+  range: [1, 5]
+  interpretation:
+    1: "Friable, excellent structure"
+    2: "Intact, good structure"
+    3: "Firm, moderate structure"
+    4: "Compact, poor structure"
+    5: "Very compact, degraded structure"
+  sources:
+    - dataset: ees
+      original_column: vess_block_score
+
+soil_structure_vess_layer1:
+  description: "VESS score for soil layer 1 (topsoil)"
+  unit: score
+  range: [1, 5]
+  sources:
+    - dataset: ees
+      original_column: vess_score_1
+
+tillage_pan_present:
+  description: "Presence of tillage/compaction pan in soil profile"
+  unit: boolean
+  sources:
+    - dataset: ees
+      original_column: tillage_pan
+
+# Soil physical properties
+soil_temperature:
+  description: "Soil temperature at sampling depth"
+  unit: celsius
+  sources:
+    - dataset: ees
+      original_column: soil_temperature
+
+litter_thickness:
+  description: "Thickness of organic litter layer"
+  unit: cm
+  sources:
+    - dataset: ees
+      original_column: litter_thickness
+
+peat_present:
+  description: "Presence of peat in soil profile"
+  unit: boolean
+  sources:
+    - dataset: ees
+      original_column: peat_present
+
+peat_depth:
+  description: "Depth of peat layer if present"
+  unit: cm
+  sources:
+    - dataset: ees
+      original_column: peat_depth

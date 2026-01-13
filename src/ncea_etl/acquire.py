@@ -28,11 +28,14 @@ class DownloadError(Exception):
 
 def _get_download_url(dataset: Dataset, filename: str) -> str:
     """Construct the download URL for a Defra dataset file."""
+    from urllib.parse import quote
+
     # Use agrimetrics file ID if available (for Defra platform downloads)
     file_id = dataset.agrimetrics_id or dataset.id
+    # Defra file management open endpoint (public access, no auth required)
     return (
-        f"{settings.defra_api_url}/file/download"
-        f"?fileDataSetId={file_id}&fileName={filename}"
+        f"{settings.defra_base_url}/file-management-open/data-sets"
+        f"/{file_id}/files/{quote(filename)}"
     )
 
 

@@ -177,12 +177,169 @@ CATALOG: dict[str, Dataset] = {
         ),
         dataset_type=DatasetType.SPATIAL,
         dataset_page_url="https://environment.data.gov.uk/dataset/9c41b3c6-2453-44f6-9900-e7821f1a1072",
-        files=[],
+        agrimetrics_id="b01e513d-8aae-4098-98b1-6524a33f0767",
+        files=[
+            DatasetFile(
+                filename="FR_TOW_V1_East_Midlands.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="East Midlands region",
+                size_mb=693.0,
+            ),
+            DatasetFile(
+                filename="FR_TOW_V1_Eastern.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="Eastern region",
+                size_mb=853.0,
+            ),
+            DatasetFile(
+                filename="FR_TOW_V1_London.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="London region",
+                size_mb=71.0,
+            ),
+            DatasetFile(
+                filename="FR_TOW_V1_North_East.gdb.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="North East region (GDB format)",
+                size_mb=291.0,
+            ),
+            DatasetFile(
+                filename="FR_TOW_V1_North_West.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="North West region",
+                size_mb=596.0,
+            ),
+            DatasetFile(
+                filename="FR_TOW_V1_South_East.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="South East region",
+                size_mb=1100.0,
+            ),
+            DatasetFile(
+                filename="FR_TOW_V1_South_West.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="South West region",
+                size_mb=1100.0,
+            ),
+            DatasetFile(
+                filename="FR_TOW_V1_West_Midlands.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="West Midlands region",
+                size_mb=559.0,
+            ),
+            DatasetFile(
+                filename="FR_TOW_V1_Yorkshire_and_Humber.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="Yorkshire and Humber region",
+                size_mb=541.0,
+            ),
+        ],
         metadata={
             "provider": "Forest Research",
             "programme": "NCEA",
             "source": "LIDAR + Sentinel-2",
-            "download_portal": "https://www.forestresearch.gov.uk/tools-and-resources/fthr/trees-outside-woodland-map/",
+            "total_size_gb": 6.7,
+        },
+    ),
+    "small_streams_network": Dataset(
+        id="98aca14e-3736-4329-b4b6-ae7c36fa5db1",
+        name="Small Streams Network",
+        description=(
+            "Monitoring network for small streams and headwaters across England. "
+            "Complements the River Surveillance Network with focus on smaller "
+            "watercourses often missed by traditional monitoring."
+        ),
+        dataset_type=DatasetType.FIELD_OBSERVATION,
+        dataset_page_url="https://environment.data.gov.uk/dataset/98aca14e-3736-4329-b4b6-ae7c36fa5db1",
+        agrimetrics_id="d7b43c60-b2b4-49da-8bdf-61b45326d02c",
+        files=[
+            DatasetFile(
+                filename="NCEA_Small_Streams_Network_ARD_Open.gpkg.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="Full dataset as GeoPackage",
+                size_mb=2.47,
+            ),
+            DatasetFile(
+                filename="NCEA_Small_Streams_Network_ARD_Open.zip",
+                format=DataFormat.CSV,
+                description="Full dataset as CSV tables",
+                size_mb=1.27,
+            ),
+        ],
+        metadata={
+            "provider": "Environment Agency",
+            "programme": "NCEA",
+            "temporal_coverage": "2021-present",
+            "update_frequency": "annual",
+        },
+    ),
+    "crop_map_england_2024": Dataset(
+        id="0903079b-35a2-47de-b805-77a0cc0c57bf",
+        name="Crop Map of England (CROME) 2024",
+        description=(
+            "Polygon dataset of crop types across England with ~32 million hexagonal "
+            "cells classifying 15+ crop types, grassland, woodland, and water bodies. "
+            "Created using Sentinel-1 radar imagery from Jan-Aug 2024."
+        ),
+        dataset_type=DatasetType.SPATIAL,
+        dataset_page_url="https://environment.data.gov.uk/dataset/0903079b-35a2-47de-b805-77a0cc0c57bf",
+        agrimetrics_id="2c6afc6a-ece4-4656-ac30-0ebaeb0459a3",
+        files=[
+            DatasetFile(
+                filename="Crop_Map_of_England_CROME_2024.gpkg.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="Full dataset as GeoPackage",
+                size_mb=5212.0,
+            ),
+            DatasetFile(
+                filename="Crop_Map_of_England_CROME_2024.geojson.zip",
+                format=DataFormat.GEOJSON,
+                description="Full dataset as GeoJSON",
+                size_mb=3338.0,
+            ),
+            DatasetFile(
+                filename="CROME_LUCODE_LOOKUP.XLSX",
+                format=DataFormat.CSV,
+                description="Land use code lookup table",
+                size_mb=0.013,
+            ),
+        ],
+        metadata={
+            "provider": "Rural Payments Agency",
+            "classification": "Random Forest from Sentinel-1",
+            "temporal_coverage": "2024",
+            "update_frequency": "annual",
+        },
+    ),
+    "agricultural_land_classification": Dataset(
+        id="af1b847b-037b-4772-9c31-7edf584522aa",
+        name="Agricultural Land Classification (Provisional)",
+        description=(
+            "Classification of agricultural land into five grades based on climate, "
+            "site, and soil factors. Grade 1 is best quality, Grade 5 is poorest. "
+            "Digitised from 1:250,000 published maps."
+        ),
+        dataset_type=DatasetType.SPATIAL,
+        dataset_page_url="https://environment.data.gov.uk/dataset/af1b847b-037b-4772-9c31-7edf584522aa",
+        agrimetrics_id="f33896b6-9847-4f03-b5d9-3c55497a003c",
+        files=[
+            DatasetFile(
+                filename="Provisional_Agricultural_Land_Classification_ALC.gpkg.zip",
+                format=DataFormat.GEOPACKAGE,
+                description="Full dataset as GeoPackage",
+                size_mb=15.1,
+            ),
+            DatasetFile(
+                filename="Provisional_Agricultural_Land_Classification_ALC.shp.zip",
+                format=DataFormat.SHAPEFILE,
+                description="Full dataset as Shapefile",
+                size_mb=14.8,
+            ),
+        ],
+        metadata={
+            "provider": "Natural England",
+            "scale": "1:250,000",
+            "grades": "1 (best) to 5 (poorest)",
         },
     ),
 }

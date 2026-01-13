@@ -43,8 +43,14 @@ htmlcov/
 # Data (keep structure, ignore contents)
 data/raw/*
 data/processed/*
+data/zipped/*
+data/lakehouse/*
+data/stac/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+!data/zipped/.gitkeep
+!data/lakehouse/.gitkeep
+!data/stac/.gitkeep
 
 # Notebooks checkpoints
 .ipynb_checkpoints/

@@ -26,6 +26,8 @@ dependencies = [
     "typer>=0.13.0",
     "folium>=0.18.0",
     "matplotlib>=3.9.0",
+    "pyproj>=3.6.0",
+    "pystac>=1.10.0",
 ]
 
 [project.optional-dependencies]
@@ -42,7 +44,7 @@ dev = [
 ncea = "ncea_etl.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ncea_etl"]
+packages = ["src/ncea_etl", "src/ncea_harmonize"]
 
 [tool.black]
 line-length = 88
@@ -67,7 +69,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["ncea_etl"]
+known-first-party = ["ncea_etl", "ncea_harmonize"]
 
 [tool.mypy]
 python_version = "3.11"
